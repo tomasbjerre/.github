@@ -2,7 +2,7 @@ name: Fix failing Renovate PRs
 
 on:
   schedule:
-    - cron: "0 5 1,15 * *"
+    - cron: "0 5 * * *"
   workflow_dispatch: {}
 
 jobs:
@@ -24,12 +24,21 @@ jobs:
           prompt: |
             Authenticate first: `gh auth login --with-token <<< "$GH_REPO_TOKEN"` then `gh auth setup-git` so `git push` uses it too.
 
-            List target repos with `gh repo list ${{ github.repository_owner }} --no-archived --visibility public --limit 1000 --json nameWithOwner --jq ".[].nameWithOwner"` — this skips archived and private repos. Across those repos, find open Renovate pull requests with failing CI checks. For each one: check out its existing branch (not a new one), diagnose the failure (lockfile drift, a breaking API change from the bump, stale snapshots, etc.), and push a minimal, verified fix straight to that branch with a Conventional Commits message. If you can't confidently fix it, leave a PR comment explaining why instead of guessing.
+            List target repos with `gh repo list ${{ github.repository_owner }} --no-archived --visibility public --limit 1000 --json nameWithOwner --jq ".[].nameWithOwner"` — this skips archived and private repos. Across those repos, find open Renovate pull requests with failing CI checks. For each one: diagnose the failure (lockfile drift, a breaking API change from the bump, stale snapshots, etc.), and submit a minimal, verified fix as your own pull request, as described below. If you can't confidently fix it, leave a comment on the Renovate PR explaining why instead of guessing. This runs daily, so if you already left such a comment and neither the Renovate PR nor the failure has changed since, and no newer version is available to try, skip that PR and do not comment again.
+
+            Never push to a Renovate branch: Renovate stops updating a branch once someone else has committed to it, so the PR gets stuck. Instead:
+            - Create the branch `claude/renovate-pr-<number>` from the head of the Renovate branch, where `<number>` is the Renovate PR's number, so it contains Renovate's change plus your fix. Use Conventional Commits messages.
+            - Open a PR from it against the repo's default branch, with a Conventional Commits title. Link to the Renovate PR in the description and explain the failure and the fix. Leave one comment on the Renovate PR that links to yours.
+            - Wait for the checks on your PR. If they fail, try to fix them. If you can't, leave your PR open with a comment explaining what is still failing.
+            - If you already have an open PR for that Renovate PR, update it with new commits instead of opening another, and merge in the default branch if it is behind. If someone else closed your earlier PR without merging it, skip that Renovate PR.
+            - Do not merge your PR or enable automerge on it.
+
+            Also look for your own open PRs from earlier runs (branches named `claude/renovate-pr-<number>`). If the Renovate PR is now merged, closed or passing its checks, yours is no longer needed: close it with a comment saying why.
 
             You do not have to keep the exact version Renovate proposed: a newer release of the same dependency sometimes resolves the failure. If the failure looks like it comes from the new version itself (a bug, a bad release, an incompatibility with another dependency), check the package registry and release notes for a newer version, and prefer bumping to it over working around the problem in code. Only pick a newer version if:
             - it is a stable release, in the same major version as the one Renovate proposed;
-            - it follows the rules in `renovate-config.json` in this repository and in the target repo's own Renovate config, including `minimumReleaseAge` (these PRs automerge, so do not pick a release that is too new), `allowedVersions`, and packages that are grouped to move together;
+            - it follows the rules in `renovate-config.json` in this repository and in the target repo's own Renovate config, including `minimumReleaseAge` (do not pick a release that is too new), `allowedVersions`, and packages that are grouped to move together;
             - the build and tests that failed now pass with it.
-            Never go lower than the version Renovate proposed. If you change the version, update every place the PR changed (including lockfiles), update the version in the PR title, and leave a PR comment with the old version, the new version and why.
+            Never go lower than the version Renovate proposed. If you change the version, update every place the Renovate PR changed (including lockfiles), use the new version in the title of your PR, and state the old version, the new version and why in its description.
 
-            Never force-push, close PRs, rename/delete branches, or touch anything but the renovate branch itself and its PR title and comments. Keep track of every repo and PR you look at as you go. Finish by writing a report to `$GITHUB_STEP_SUMMARY` as a markdown table with columns Repo, PR, Status — one row per PR you touched, with Status being either `fixed`, `fixed by bumping to <version>` or `unable to fix: <reason>`. If no failing Renovate PRs were found, say so instead of an empty table.
+            Never force-push, rename/delete branches, close PRs other than your own, or push to any branch other than your own `claude/renovate-pr-<number>` branches. On Renovate PRs, only add comments. Keep track of every repo and PR you look at as you go. Finish by writing a report to `$GITHUB_STEP_SUMMARY` as a markdown table with columns Repo, Renovate PR, Claude PR, Status — one row per PR you touched, with Status being either `fixed`, `fixed by bumping to <version>`, `checks still failing: <reason>`, `closed, no longer needed`, `skipped: <reason>` or `unable to fix: <reason>`. If no failing Renovate PRs were found, say so instead of an empty table.
