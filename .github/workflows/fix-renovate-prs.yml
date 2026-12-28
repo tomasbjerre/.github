@@ -2,7 +2,7 @@ name: Fix failing Renovate PRs
 
 on:
   schedule:
-    - cron: "0 5 1,15 * *"
+    - cron: "0 5 * * *"
   workflow_dispatch: {}
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
           prompt: |
             Authenticate first: `gh auth login --with-token <<< "$GH_REPO_TOKEN"` then `gh auth setup-git` so `git push` uses it too.
 
-            List target repos with `gh repo list ${{ github.repository_owner }} --no-archived --visibility public --limit 1000 --json nameWithOwner --jq ".[].nameWithOwner"` — this skips archived and private repos. Across those repos, find open Renovate pull requests with failing CI checks. For each one: diagnose the failure (lockfile drift, a breaking API change from the bump, stale snapshots, etc.), and submit a minimal, verified fix as your own pull request, as described below. If you can't confidently fix it, leave a comment on the Renovate PR explaining why instead of guessing.
+            List target repos with `gh repo list ${{ github.repository_owner }} --no-archived --visibility public --limit 1000 --json nameWithOwner --jq ".[].nameWithOwner"` — this skips archived and private repos. Across those repos, find open Renovate pull requests with failing CI checks. For each one: diagnose the failure (lockfile drift, a breaking API change from the bump, stale snapshots, etc.), and submit a minimal, verified fix as your own pull request, as described below. If you can't confidently fix it, leave a comment on the Renovate PR explaining why instead of guessing. This runs daily, so if you already left such a comment and neither the Renovate PR nor the failure has changed since, and no newer version is available to try, skip that PR and do not comment again.
 
             Never push to a Renovate branch: Renovate stops updating a branch once someone else has committed to it, so the PR gets stuck. Instead:
             - Create the branch `claude/renovate-pr-<number>` from the head of the Renovate branch, where `<number>` is the Renovate PR's number, so it contains Renovate's change plus your fix. Use Conventional Commits messages.
